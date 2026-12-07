@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Rush</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a job ticket handed to a junior analyst at 4:55 pm. Brisk, exact.
+   IDEA: a Swiss departures board: the 6x8 grid is the board, visuals are the trains.
+   PICTURE: the live dashboard board itself, large, filling as you build.
+   COLOUR and TYPE: white, black, signal red, one grey; Archivo wide 800 + Archivo.
+   LAYOUT: thick top rule, brief and questions in a left column, board right. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--grey:light-dark(#8a8a8a,#7a7a7a);--line:light-dark(#e3e3e3,#262626);--soft:light-dark(#f5f5f5,#171717);--acc:light-dark(#e4002b,#ff4d6a);--ok:light-dark(#0b7a3b,#3ccf7a)}
+:root[data-level=soda]{--acc:light-dark(#0057b8,#5aa2ff)}:root[data-level=superstore]{--acc:light-dark(#00875a,#2fd197)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.muted{color:var(--grey)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{border-top:10px solid var(--ink);padding:18px max(4vw,16px) 14px;display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;justify-content:space-between;border-bottom:1px solid var(--line)}
+.top h1{font-size:clamp(32px,5vw,48px);letter-spacing:-.01em}
+.top h1 span{color:var(--acc)}
+.top p{margin:4px 0 0;font-size:15px}
+.strip{display:flex;flex-wrap:wrap;gap:8px}
+.stat{border:1px solid var(--line);padding:6px 12px;min-height:52px;display:flex;flex-direction:column;justify-content:center;background:var(--bg);text-align:left}
+.stat small{font-size:13px;color:var(--grey)}
+.stat b{font-stretch:112%;font-size:20px;line-height:1.1;white-space:nowrap}
+.ghost{opacity:.42;filter:grayscale(1)}
+.lbBtn{min-width:220px}
+.lbBtn ol{margin:0;padding:0;list-style:none;font-size:14px}
+.lbBtn li{display:flex;gap:8px;justify-content:space-between;white-space:nowrap}
+.lbBtn li span{overflow:hidden;text-overflow:ellipsis}
+</style>
+<header class="top">
+  <div>
+    <h1>Dashboard <span>Rush</span></h1>
+    <p class="muted" id="subTxt">Junior analyst assignment</p>
+  </div>
+  <div class="strip">
+    <div class="stat"><small>Score</small><b id="scoreTxt">—</b></div>
+    <div class="stat"><small>Target</small><b>80%</b></div>
+    <div class="stat ghost" aria-disabled="true" title="Timer coming soon"><small>Timer · coming soon</small><b>--:--</b></div>
+    <button class="stat lbBtn" id="lbBtn" type="button" aria-label="Open leaderboard top 10"><small id="lbHead">Leaderboard · top 3</small><ol id="lbTop"><li class="muted">Connecting…</li></ol></button>
+  </div>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:28px;max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 48px}
+@media(max-width:880px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.lvl{display:grid;gap:4px;margin-bottom:18px}.lvl label{font-size:14px;font-weight:700}.lvl select{min-height:48px;padding:8px 10px;border:2px solid var(--acc);background:var(--bg);font-size:17px;font-weight:700;font-stretch:112%}
+.brief{border-left:4px solid var(--acc);padding:2px 0 2px 14px;margin-bottom:18px;font-size:15px}
+.brief h2{font-size:22px;margin-bottom:6px}
+.brief p{margin:0 0 6px}
+details.dict{margin:10px 0 0;font-size:14px}
+details.dict summary{cursor:pointer;font-weight:700;padding:6px 0}
+.dict table{width:100%;border-collapse:collapse}
+.dict td{border-top:1px solid var(--line);padding:4px 6px 4px 0;vertical-align:top}
+.dict td:first-child{font-weight:700;white-space:nowrap}
+.name{display:grid;gap:4px;margin:16px 0}
+.name label{font-size:14px;font-weight:700}
+.name input{min-height:44px;padding:8px 10px;border:1px solid var(--ink);background:var(--bg);font-size:16px}
+.qs h2{font-size:22px;margin:22px 0 8px;display:flex;justify-content:space-between;align-items:baseline}
+.qs h2 small{font-size:14px;font-weight:400;color:var(--grey);font-stretch:100%}
+.q{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;min-height:56px}
+.q:last-child{border-bottom:1px solid var(--line)}
+.q .n{font-stretch:125%;font-weight:800;font-size:30px;line-height:1}
+.q .t{font-weight:600;line-height:1.25}
+.q .s{font-size:13px;padding:2px 8px;border:1px solid var(--grey);color:var(--grey);white-space:nowrap}
+.q .s.b{border-color:var(--ink);color:var(--ink)}
+.q .s.p{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.q:hover .t{text-decoration:underline}
+.tray{margin-top:16px;padding:12px;background:var(--soft);font-size:14px}
+.tray h3{font-size:16px;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--ink);background:var(--bg);padding:8px 10px;min-height:44px;font-size:14px;text-align:left}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.notes{margin-top:18px;font-size:14px}
+.notes h3{font-size:16px;margin-bottom:4px}
+.notes ul{margin:0;padding-left:18px}
+.src{font-size:13px;color:var(--grey);margin-top:14px}
+</style>
+<main class="wrap">
+<section aria-label="Assignment">
+  <div class="lvl">
+    <label for="lvlSel">Level</label>
+    <select id="lvlSel">
+      <option value="helpdesk">Level 1 · IT Help Desk</option>
+      <option value="soda">Level 2 · Soda Sales</option>
+      <option value="superstore">Level 3 · Superstore</option>
+    </select>
+  </div>
+  <div class="brief">
+    <h2>The ticket on your desk</h2>
+    <p><b>Customer:</b> <span id="briefCust"></span></p>
+    <p><b>Your tools:</b> the data, <span id="briefN">six</span> business questions, and what you picked up in Professor Alvarado's data visualization classes.</p>
+    <details class="dict">
+      <summary id="dictSum">Dataset</summary>
+      <table><tbody id="dictBody"></tbody></table>
+    </details>
+  </div>
+  <div class="name">
+    <label for="nameIn">Your analyst name (shown on the leaderboard)</label>
+    <input id="nameIn" maxlength="24" autocomplete="nickname" placeholder="e.g. J. Analyst">
+  </div>
+  <div class="qs">
+    <h2>Business questions <small id="progress">0 on board</small></h2>
+    <div id="qList"></div>
+  </div>
+  <div class="tray" id="tray"></div>
+  <div class="notes">
+    <h3>From your class notes</h3>
+    <ul>
+      <li>One question, one visual.</li>
+      <li>Pick the measure, then decide how to aggregate it.</li>
+      <li>Headline numbers sit on top, where the eye lands first.</li>
+      <li>Give every chart room to be read.</li>
+    </ul>
+  </div>
+  <p class="src" id="srcTxt"></p>
+</section>
+
+<style>
+.boardHead{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:end;margin-bottom:10px}
+.boardHead h2{font-size:clamp(24px,3vw,32px)}
+.boardHead p{margin:2px 0 0;font-size:14px;color:var(--grey)}
+.btn{min-height:44px;padding:10px 18px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:800;font-stretch:112%}
+.btn.alt{background:var(--bg);color:var(--ink)}
+.btn.red{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.banner{min-height:44px;margin-bottom:8px;padding:10px 12px;background:var(--acc);color:#fff;font-weight:600;display:none;justify-content:space-between;align-items:center;gap:10px}
+.banner.on{display:flex}
+.banner button{background:none;border:1px solid #fff;color:#fff;min-height:36px;padding:4px 10px}
+.boardBox{width:min(100%,calc((100vh - 140px) * 6 / 6.4));min-width:min(100%,300px);margin:0 auto}
+.board{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));aspect-ratio:6/6.4;border:3px solid var(--ink);background:var(--bg)}
+.cell{border-right:1px dashed var(--line);border-bottom:1px dashed var(--line);background:none;padding:0;position:relative}
+.cell:nth-child(6n){border-right:0}
+.cell span{position:absolute;left:3px;top:1px;font-size:9px;color:var(--grey)}
+.board.placing .cell:hover{background:var(--soft)}
+.ghostTile{pointer-events:none;border:2px dashed var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent);z-index:3}
+.ghostTile.bad{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.tile{position:relative;z-index:2;margin:3px;border:1px solid var(--ink);background:var(--bg);display:flex;flex-direction:column;padding:6px;overflow:hidden;cursor:pointer;text-align:left}
+.tile.act{outline:3px solid var(--acc);outline-offset:-1px}
+.board.placing .tile{pointer-events:none;opacity:.5}
+.tile h4{font-size:12px;font-stretch:100%;font-weight:700;line-height:1.2;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbar{position:absolute;right:4px;top:4px;display:flex;gap:4px;z-index:4}
+.tbar button{min-height:32px;padding:2px 8px;font-size:12px;border:1px solid var(--ink);background:var(--bg)}
+.tbar button.x{background:var(--acc);border-color:var(--acc);color:#fff}
+.legend{display:flex;justify-content:space-between;font-size:12px;color:var(--grey);margin-top:6px}
+</style>
+<section aria-label="Dashboard board">
+  <div class="boardHead">
+    <div><h2>Dashboard board</h2><p>6 wide × 8 high. Build a visual, then tap a cell to place its top-left corner.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" id="resetBtn" type="button">Start over</button><button class="btn red" id="evalBtn" type="button">Evaluate</button></div>
+  </div>
+  <div class="banner" id="banner" role="status"><span id="bannerTxt"></span><button type="button" id="cancelPlace">Cancel</button></div>
+  <div class="boardBox"><div class="board" id="board"></div>
+  <div class="legend"><span>Columns 1–6</span><span id="cov">0 of 48 cells used</span></div></div>
+</section>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-start;justify-content:center;padding:max(3vh,12px) 12px;z-index:50;overflow-y:auto}
+.ov.on{display:flex}
+.dlg{background:var(--bg);color:var(--ink);width:min(860px,100%);border-top:10px solid var(--ink);padding:20px clamp(16px,3vw,28px) 22px}
+.dlg h2{font-size:clamp(24px,3vw,32px);margin-bottom:4px}
+.dlg .sub{margin:0 0 14px;color:var(--grey);font-size:14px}
+.form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:22px}
+@media(max-width:700px){.form{grid-template-columns:minmax(0,1fr)}}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:10px 0 12px}
+legend{font-weight:800;font-stretch:112%;padding:0 6px 0 0;font-size:15px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.fl{display:grid;gap:3px;font-size:13px;color:var(--grey)}
+.fl select,.fl input{min-height:44px;padding:6px 8px;border:1px solid var(--ink);background:var(--bg);font-size:16px;color:var(--ink)}
+.vis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.vb{border:1px solid var(--line);background:var(--bg);min-height:64px;padding:6px;display:grid;justify-items:center;gap:2px;font-size:13px}
+.vb svg{width:34px;height:24px}
+.vb[aria-pressed=true]{border:2px solid var(--acc);color:var(--acc)}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:44px;height:44px;border:1px solid var(--ink);background:var(--bg);font-size:20px}
+.step b{min-width:28px;text-align:center;font-size:20px;font-stretch:112%}
+.pv{position:sticky;top:0}
+.pv h3{font-size:15px;margin-bottom:6px}
+.pvBox{border:3px solid var(--ink);padding:6px;display:flex;flex-direction:column;margin:0 auto;max-width:100%}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
+.err{color:var(--acc);font-size:14px;min-height:20px;margin:6px 0 0}
+</style>
+<div class="ov" id="bOv" role="dialog" aria-modal="true" aria-labelledby="bTitle">
+  <div class="dlg">
+    <h2 id="bTitle">Build</h2>
+    <p class="sub" id="bSub">Choose features, aggregation, visual, size and title.</p>
+    <div class="form">
+      <div>
+        <fieldset><legend>1 · Features</legend>
+          <div class="row">
+            <label class="fl">Measure (what you calculate)<select id="fMeas"></select></label>
+            <label class="fl">Group by (category)<select id="fGrp"></select></label>
+          </div>
+        </fieldset>
+        <fieldset><legend>2 · Aggregation and options</legend>
+          <div class="row">
+            <label class="fl">Aggregator<select id="fAgg"></select></label>
+            <label class="fl">Sort<select id="fSort"><option value="none">Data order</option><option value="desc">High to low</option><option value="asc">Low to high</option></select></label>
+            <label class="fl">Show<select id="fTop"><option value="0">All</option><option value="5">Top 5</option><option value="10">Top 10</option></select></label>
+          </div>
+        </fieldset>
+        <fieldset><legend>3 · Visual</legend><div class="vis" id="fVis"></div></fieldset>
+        <fieldset><legend>4 · Size on the board</legend>
+          <div class="row">
+            <div class="fl">Width (1–6)<div class="step"><button type="button" data-s="w-">−</button><b id="wTxt">2</b><button type="button" data-s="w+">+</button></div></div>
+            <div class="fl">Height (1–6)<div class="step"><button type="button" data-s="h-">−</button><b id="hTxt">2</b><button type="button" data-s="h+">+</button></div></div>
+          </div>
+        </fieldset>
+        <fieldset><legend>5 · Title</legend>
+          <label class="fl">What the manager reads first<input id="fTitle" maxlength="70" placeholder="Write a clear title"></label>
+        </fieldset>
+      </div>
+      <div class="pv"><h3>Preview</h3><div class="pvBox" id="pv"></div><p class="err" id="bErr"></p></div>
+    </div>
+    <div class="acts"><button class="btn alt" type="button" id="bCancel">Cancel</button><button class="btn" type="button" id="bSave">Create visual</button></div>
+  </div>
+</div>
+
+<style>
+.kpi{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.kpi b{font-stretch:118%;font-weight:800;font-size:max(14px,min(56cqh,20cqi));line-height:1}
+@container (max-height:44px){.kpi small{display:none}}
+.kpi small{font-size:min(10px,14cqh);color:var(--grey)}
+.tb{flex:1;min-height:0;container-type:size}
+.bars{display:flex;flex-direction:column;height:100%;gap:2px}
+.br{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr) auto;gap:4px;align-items:center;font-size:min(10px,max(7px,6cqh));line-height:1}
+.br span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:right}
+.br i{display:block;height:min(80%,18px);min-height:1px;width:var(--p);background:var(--ink)}
+.br em{font-style:normal;color:var(--grey)}
+.cols{display:flex;align-items:stretch;height:100%;gap:3%}
+.cols.hist{gap:1px}
+.cl{flex:1;display:flex;flex-direction:column;min-width:0}
+.cv{flex:1;display:flex;flex-direction:column;justify-content:flex-end;min-height:0}
+.cv i{display:block;background:var(--ink)}
+.cv em{font-style:normal;font-size:min(9px,8cqh);text-align:center;color:var(--grey);white-space:nowrap;overflow:hidden}
+.cl span{font-size:min(9px,8cqh);height:min(12px,12cqh);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-top:1px solid var(--ink)}
+.ln{height:100%;display:flex;flex-direction:column}
+.ln svg{flex:1;width:100%;min-height:0;overflow:visible}
+.ln polyline{fill:none;stroke:var(--acc);stroke-width:2}
+.xl{display:flex;justify-content:space-between;font-size:min(9px,8cqh);border-top:1px solid var(--ink);gap:2px}
+.xl span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1;text-align:center}
+.pie{height:100%;display:flex;gap:6px;align-items:center;justify-content:center}
+.disc{width:min(55cqi,100cqh);aspect-ratio:1;border-radius:50%;flex:none}
+.pie ul{list-style:none;margin:0;padding:0;font-size:min(10px,7cqh);overflow:hidden;max-height:100%}
+.pie li{display:flex;gap:4px;align-items:center;white-space:nowrap}
+.pie li i{width:8px;height:8px;flex:none}
+.cerr{height:100%;display:grid;place-items:center;text-align:center;color:var(--acc);font-size:min(11px,10cqh);padding:4px;border:1px dashed var(--acc)}
+.cnote{font-size:9px;color:var(--grey)}
+</style>
+
+<style>
+.res h2{font-size:clamp(28px,4vw,44px)}
+.big{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;margin:10px 0 16px}
+.big b{font-stretch:125%;font-weight:800;font-size:clamp(48px,9vw,84px);line-height:.9}
+.big .pass{color:var(--ok)}.big .fail{color:var(--acc)}
+.rt{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:14px}
+.rt th,.rt td{border-bottom:1px solid var(--line);padding:6px 6px;text-align:left;vertical-align:top}
+.rt th{font-size:13px;color:var(--grey);font-weight:600}
+.rt td.num,.rt th.num{text-align:right;white-space:nowrap}
+.ck{font-weight:800}
+.ck.y{color:var(--ok)}.ck.n{color:var(--acc)}.ck.m{color:#c77700}
+.hints{margin:0 0 14px;padding-left:18px;font-size:14px}
+.hints li{margin-bottom:4px}
+.lbList{list-style:none;padding:0;margin:10px 0;font-size:16px}
+.lbList li{display:grid;grid-template-columns:36px minmax(0,1fr) auto auto;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.lbList li b{font-stretch:125%;font-size:20px}
+.lbList .me{color:var(--acc)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;font-size:14px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+@media(max-width:600px){.rt{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7em;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--grey)}.stack td:empty{display:none}}
+</style>
+<div class="ov" id="rOv" role="dialog" aria-modal="true" aria-labelledby="rTitle"><div class="dlg res" id="rBody"></div></div>
+<div class="ov" id="lOv" role="dialog" aria-modal="true" aria-labelledby="lTitle"><div class="dlg" id="lBody"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const DATA = __DATA__;
+
+/* ===== LEVELS & ANSWER KEYS — edit points here =====
+   Each question: vis (visual → points, max 10), meas (measure → points, max 5),
+   agg ("measure|aggregator" → points, max 10), grp (group-by → points, max 5),
+   optional opts(spec) bonus with optMax, and a short vis hint. */
+const Q=(id,q,vis,meas,agg,grp,vh,extra)=>Object.assign({id,q,vis,meas,agg,grp,vh},extra||{});
+const NUMAGG=['sum','avg','median','min','max','count'];
+const LV={
+ helpdesk:{name:'IT Help Desk',
+  cust:'IT Service Desk operations lead. They need a one-screen dashboard for tomorrow morning\'s managers\' meeting, and nobody else is free to help.',
+  dictSum:'Dataset: 100,000 tickets, 10 fields',src:'Data: IBM Watson Analytics IT Help Desk sample, 100,000 tickets.',
+  dict:[['ticket','ID, one per ticket'],['requestor','ID, 2,000 people'],['RequestorSeniority','Junior, Regular, Senior, Management'],['ITOwner','ID of the tech who owns it, 50 owners'],['FiledAgainst','Systems, Access/Login, Software, Hardware'],['TicketType','Issue, Request'],['Severity','Unclassified, Minor, Normal, Major, Critical'],['Priority','Unassigned, Low, Medium, High'],['daysOpen','Number, 0 to 54 days'],['Satisfaction','Unknown, Unsatisfied, Satisfied, Highly satisfied']],
+  meas:[['ticket','ticket (ID)','id','num'],['requestor','requestor (ID)','id','num'],['daysOpen','daysOpen (number)','num','num']],
+  grps:['RequestorSeniority','ITOwner','FiledAgainst','TicketType','Severity','Priority','Satisfaction'],
+  key:[
+   Q('h1','Overall Number of Tickets',{kpi:10},{ticket:5},{'ticket|count':10,'ticket|distinct':10},{none:5},'A single overall number reads best as one big figure.'),
+   Q('h2','Overall Average Days Open',{kpi:10},{daysOpen:5},{'daysOpen|avg':10,'daysOpen|median':5},{none:5},'One overall number belongs in a KPI card.'),
+   Q('h3','Average Number of Days Open versus Requestor Seniority',{column:10,bar:10,line:5},{daysOpen:5},{'daysOpen|avg':10,'daysOpen|median':5},{RequestorSeniority:5},'Comparing a value across a few categories calls for bars or columns.'),
+   Q('h4','Top Performing IT Owners',{bar:10,column:5},{ticket:5,daysOpen:5},{'ticket|count':10,'ticket|distinct':10,'daysOpen|avg':10,'daysOpen|median':5},{ITOwner:5},'Many named categories: horizontal bars keep labels readable.',
+     {optMax:5,opts:s=>{let p=0;if(s.sort===(s.meas==='daysOpen'?'asc':'desc'))p+=3;if(+s.top>0)p+=2;return p},oh:'"Top" implies a ranked, trimmed list: sort it and keep the leaders.',mh:'Performance needs a measure: tickets handled or days to close.'}),
+   Q('h5','Days Open versus Severity',{column:10,bar:10,line:5},{daysOpen:5},{'daysOpen|avg':10,'daysOpen|median':5},{Severity:5},'Comparing a value across severity levels calls for columns or bars.'),
+   Q('h6','Number of Tickets by Type',{column:10,bar:10,pie:10},{ticket:5},{'ticket|count':10,'ticket|distinct':10},{TicketType:5},'Two parts of a whole: a pie works here, and so do bars or columns.')]},
+ soda:{name:'Soda Sales',
+  cust:'regional sales manager at a beverage distributor. They need a 2022 sales dashboard before the quarterly review, today.',
+  dictSum:'Dataset: 3,725 retailer orders from 2022, 11 fields',src:'Data: BUA610 Module 1 soda sales workbook (2022). Dates are DD-MM-YYYY; Month and Quarter come from them.',
+  dict:[['Retailer','BevCo, Sodapop, FizzySip, DreamCo'],['Date','Order date, DD-MM-YYYY'],['Month','Jan to Dec, from Date'],['Quarter','Q1 to Q4, from Date'],['Region','Midwest, Northeast, South, Southeast, West'],['State','48 states'],['Beverage Brand','Coca-Cola, Diet Coke, Sprite, Fanta, Powerade, Dasani Water'],['Price per Unit','Dollars'],['Units Sold','Number'],['Revenue','Dollars per order line'],['Expenses','Dollars per order line']],
+  meas:[['Revenue','Revenue ($)','num','usd'],['Units Sold','Units Sold','num','num'],['Price per Unit','Price per Unit ($)','num','usd'],['Expenses','Expenses ($)','num','usd']],
+  grps:['Retailer','Region','State','Beverage Brand','Month','Quarter'],
+  key:[
+   Q('s1','Total Revenue',{kpi:10},{Revenue:5},{'Revenue|sum':10},{none:5},'One overall number belongs in a KPI card.'),
+   Q('s2','Total Units Sold',{kpi:10},{'Units Sold':5},{'Units Sold|sum':10},{none:5},'One overall number belongs in a KPI card.'),
+   Q('s3','Average Revenue',{kpi:10},{Revenue:5},{'Revenue|avg':10,'Revenue|median':5},{none:5},'One overall number belongs in a KPI card.'),
+   Q('s4','Total Revenue by Brand',{bar:10,column:10,pie:5},{Revenue:5},{'Revenue|sum':10},{'Beverage Brand':5},'Six brands compared: bars or columns make the ranking easy to see.'),
+   Q('s5','Total Revenue by Region',{bar:10,column:10,pie:5},{Revenue:5},{'Revenue|sum':10},{Region:5},'Five regions compared: bars or columns beat a pie for close values.'),
+   Q('s6','Median Revenue by Month',{line:10,column:5},{Revenue:5},{'Revenue|median':10,'Revenue|avg':5},{Month:5},'Months run in order over time: a line shows the trend.'),
+   Q('s7','Average Revenue by Retailer',{bar:10,column:10},{Revenue:5},{'Revenue|avg':10,'Revenue|median':5},{Retailer:5},'Comparing four retailers calls for bars or columns.')]},
+ superstore:{name:'Superstore',
+  cust:'sales operations manager at Superstore, a US office-supply retailer. They need a four-year sales dashboard for Monday\'s planning meeting.',
+  dictSum:'Dataset: 9,994 order lines, 2014–2017',src:'Data: Superstore sales sample, 9,994 order lines. Order Date is DD/MM/YYYY; Quarter and Year come from it. Sales is revenue in dollars.',
+  dict:[['Order ID','ID of the order (an order can have several lines)'],['Order Date','DD/MM/YYYY'],['Quarter','Q1 to Q4, from Order Date'],['Year','2014 to 2017, from Order Date'],['Ship Mode','4 shipping options'],['Segment','Consumer, Corporate, Home Office'],['Region','Central, East, South, West'],['State','49 states'],['Category','Furniture, Office Supplies, Technology'],['Sub-Category','17 product types'],['Sales','Revenue in dollars per line'],['Quantity','Units per line'],['Discount','Share off list price, 0 to 0.8'],['Profit','Dollars per line, can be negative']],
+  meas:[['Sales','Sales / revenue ($)','num','usd'],['Profit','Profit ($)','num','usd'],['Quantity','Quantity','num','num'],['Discount','Discount (rate)','num','pct'],['Order ID','Order ID (ID)','id','num']],
+  grps:['Segment','Category','Sub-Category','Region','State','Ship Mode','Quarter','Year'],
+  key:[
+   Q('u1','Total Profit',{kpi:10},{Profit:5},{'Profit|sum':10},{none:5},'One overall number belongs in a KPI card.'),
+   Q('u2','Total Revenue',{kpi:10},{Sales:5},{'Sales|sum':10},{none:5},'One overall number belongs in a KPI card.'),
+   Q('u3','Average Revenue',{kpi:10},{Sales:5},{'Sales|avg':10,'Sales|median':5},{none:5},'One overall number belongs in a KPI card.'),
+   Q('u4','Average Discount',{kpi:10},{Discount:5},{'Discount|avg':10,'Discount|median':5},{none:5},'One overall number belongs in a KPI card.'),
+   Q('u5','Total Revenue by Segment',{column:10,bar:10,pie:10},{Sales:5},{'Sales|sum':10},{Segment:5},'Three parts of a whole: a pie works, and so do bars or columns.'),
+   Q('u6','Total Revenue by Top 5 States',{bar:10,column:10},{Sales:5},{'Sales|sum':10},{State:5},'Ranked states compare best as bars.',
+     {optMax:5,opts:s=>(s.sort==='desc'?3:0)+(+s.top===5?2:0),oh:'"Top 5" means sort high to low and show only five.'}),
+   Q('u7','Average Revenue by Quarter',{column:10,line:10,bar:5},{Sales:5},{'Sales|avg':10,'Sales|median':5},{Quarter:5},'Quarters are ordered periods: columns or a line.'),
+   Q('u8','Total Sales by Category',{column:10,bar:10,pie:5},{Sales:5},{'Sales|sum':10},{Category:5},'Comparing three categories calls for bars or columns.')]}
+};
+const AGGS=[['count','Count'],['distinct','Distinct count'],['sum','Sum'],['avg','Average'],['median','Median'],['min','Min'],['max','Max']];
+const AGGHINT={sum:'"Total" means add it up.',avg:'The question asks for an average.',median:'The question asks for the median.',count:'Count the records.',distinct:'Count the records.'};
+const VIS=[['kpi','KPI card'],['bar','Bar'],['column','Column'],['line','Line'],['pie','Pie'],['histogram','Histogram']];
+const ICON={kpi:'<rect x="2" y="3" width="30" height="18" fill="none" stroke="currentColor" stroke-width="2"/><text x="17" y="17" font-size="11" font-weight="800" text-anchor="middle" fill="currentColor">42</text>',
+ bar:'<rect x="2" y="3" width="26" height="5" fill="currentColor"/><rect x="2" y="10" width="18" height="5" fill="currentColor"/><rect x="2" y="17" width="10" height="5" fill="currentColor"/>',
+ column:'<rect x="4" y="4" width="6" height="18" fill="currentColor"/><rect x="14" y="10" width="6" height="12" fill="currentColor"/><rect x="24" y="15" width="6" height="7" fill="currentColor"/>',
+ line:'<polyline points="2,20 11,12 20,15 32,4" fill="none" stroke="currentColor" stroke-width="2.5"/>',
+ pie:'<circle cx="17" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M17 12 L17 2 A10 10 0 0 1 26 16 Z" fill="currentColor"/>',
+ histogram:'<rect x="2" y="14" width="6" height="8" fill="currentColor"/><rect x="8" y="6" width="6" height="16" fill="currentColor"/><rect x="14" y="3" width="6" height="19" fill="currentColor"/><rect x="20" y="10" width="6" height="12" fill="currentColor"/><rect x="26" y="17" width="6" height="5" fill="currentColor"/>'};
+const PAL=['var(--acc)','var(--ink)','#8a8a8a','color-mix(in srgb,var(--acc) 45%,#fff)','#4a4a4a','#c9c9c9','color-mix(in srgb,var(--acc) 55%,#000)','#666'];
+const MAXP=50;
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+let S={lvl:'helpdesk',name:'',levels:{}};
+try{const s=JSON.parse(localStorage.getItem('dashrush.v2')||'null');if(s&&s.levels)S=Object.assign(S,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('dashrush.v2',JSON.stringify(S))}catch(e){}};
+const lv=()=>LV[S.lvl];
+const st=()=>{const l=S.lvl;if(!S.levels[l])S.levels[l]={vis:{},attempts:0,order:null,last:null};const o=S.levels[l];if(!o.order||o.order.length!==LV[l].key.length)o.order=shuffle(LV[l].key.map(k=>k.id));return o};
+const keys=()=>{const o=st();return o.order.map(id=>lv().key.find(k=>k.id===id)).filter(Boolean)};
+const V=()=>st().vis;
+const maxQ=()=>lv().key.reduce((a,k)=>a+30+(k.optMax||0),0);
+const MAX=()=>maxQ()+MAXP;
+let placing=null,active=null,draft=null,editing=null;
+
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2600)}
+
+/* ===== formatting ===== */
+const mInfo=m=>lv().meas.find(x=>x[0]===m)||[m,m,'num','num'];
+const lab=(g,k)=>g==='ITOwner'?'Owner '+k:String(k).replace(/^\d+ - /,'');
+function fmtV(v,s,short){
+  if(s.agg==='count'||s.agg==='distinct'||s.vis==='histogram')return short&&Math.abs(v)>=1e4?Intl.NumberFormat(undefined,{notation:'compact',maximumFractionDigits:1}).format(v):Math.round(v).toLocaleString();
+  const f=mInfo(s.meas)[3];
+  if(f==='pct')return(v*100).toFixed(1)+'%';
+  const big=Math.abs(v)>=(short?1e4:1e6);
+  const n=big?Intl.NumberFormat(undefined,{notation:'compact',maximumFractionDigits:big&&!short?2:1}).format(v):v.toLocaleString(undefined,{maximumFractionDigits:Math.abs(v)<100?2:0});
+  return(f==='usd'?(v<0?'−$':'$')+n.replace('-',''):n);
+}
+
+/* ===== data ===== */
+function series(s){
+  const D=DATA[S.lvl],mi=mInfo(s.meas);
+  if(s.vis==='histogram'){
+    if(mi[2]!=='num')return{err:'A histogram needs a continuous number. '+s.meas+' is an ID.'};
+    return{rows:Object.entries(D.hist[s.meas]).map(([k,v])=>({k,v}))};
+  }
+  const key=s.meas+'|'+s.agg;
+  if(D.groups.none[key]===undefined){
+    const why=mi[2]==='id'?s.meas+' is an ID, so only Count or Distinct count make sense.':s.meas+' is a number, so use Sum, Average, Median, Min, Max or Count.';
+    return{err:(AGGS.find(a=>a[0]===s.agg)||[,s.agg])[1]+' of '+s.meas+' is not meaningful. '+why};
+  }
+  if(s.vis==='kpi')return{kpi:D.groups.none[key],note:s.grp!=='none'?'Overall value. A KPI card cannot show groups.':(AGGS.find(a=>a[0]===s.agg)[1])+' of '+s.meas};
+  let rows=s.grp==='none'?[{k:'All',v:D.groups.none[key]}]:Object.entries(D.groups[s.grp]).map(([k,o])=>({k:lab(s.grp,k),v:o[key]}));
+  if(s.sort==='desc')rows.sort((a,b)=>b.v-a.v);else if(s.sort==='asc')rows.sort((a,b)=>a.v-b.v);
+  if(+s.top>0)rows=rows.slice(0,+s.top);
+  return{rows};
+}
+function chart(s){
+  const d=series(s);
+  if(d.err)return'<div class="cerr">'+esc(d.err)+'</div>';
+  if(d.kpi!==undefined)return'<div class="kpi"><b>'+esc(fmtV(d.kpi,s))+'</b><small>'+esc(d.note)+'</small></div>';
+  const r=d.rows,mx=Math.max(...r.map(x=>Math.abs(x.v)),1e-9),pct=v=>(Math.max(0,v)/mx*100);
+  if(s.vis==='bar')return'<div class="bars">'+r.map(x=>'<div class="br"><span>'+esc(x.k)+'</span><i style="--p:'+pct(x.v).toFixed(1)+'%"></i><em>'+esc(fmtV(x.v,s,1))+'</em></div>').join('')+'</div>';
+  if(s.vis==='column'||s.vis==='histogram')return'<div class="cols'+(s.vis==='histogram'?' hist':'')+'">'+r.map(x=>'<div class="cl" title="'+esc(x.k+': '+fmtV(x.v,s))+'"><div class="cv"><em>'+(s.vis==='histogram'?'':esc(fmtV(x.v,s,1)))+'</em><i style="height:'+(pct(x.v)*.88).toFixed(1)+'%"></i></div><span>'+esc(x.k)+'</span></div>').join('')+'</div>';
+  if(s.vis==='line'){
+    const n=r.length,pts=r.map((x,i)=>((n<2?50:i/(n-1)*100).toFixed(2))+','+(100-pct(x.v)*.9).toFixed(2)).join(' ');
+    return'<div class="ln"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pts+'" vector-effect="non-scaling-stroke"/></svg><div class="xl">'+r.map(x=>'<span>'+esc(x.k)+'</span>').join('')+'</div></div>';
+  }
+  if(s.vis==='pie'){
+    const tot=r.reduce((a,x)=>a+Math.max(0,x.v),0)||1;let acc=0;
+    const stp=r.map((x,i)=>{const a=acc;acc+=Math.max(0,x.v)/tot*360;return PAL[i%PAL.length]+' '+a.toFixed(2)+'deg '+acc.toFixed(2)+'deg'}).join(',');
+    return'<div class="pie"><div class="disc" style="background:conic-gradient('+stp+')"></div><ul>'+r.slice(0,12).map((x,i)=>'<li><i style="background:'+PAL[i%PAL.length]+'"></i>'+esc(x.k)+' '+Math.round(Math.max(0,x.v)/tot*100)+'%</li>').join('')+(r.length>12?'<li>+'+(r.length-12)+' more</li>':'')+'</ul></div>';
+  }
+  return'';
+}
+
+/* ===== level ===== */
+function applyLevel(){
+  const L_=lv();document.documentElement.dataset.level=S.lvl;$('lvlSel').value=S.lvl;
+  $('subTxt').textContent='Junior analyst assignment: '+L_.name+' dashboard';
+  $('briefCust').textContent=L_.cust;$('briefN').textContent=['','one','two','three','four','five','six','seven','eight','nine'][L_.key.length]||L_.key.length;
+  $('dictSum').textContent=L_.dictSum;$('dictBody').innerHTML=L_.dict.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('');
+  $('srcTxt').textContent=L_.src;
+  const o=st();$('scoreTxt').textContent=(o.last==null?'—':o.last)+' / '+MAX();
+  placing=active=null;render();subLB();
+}
+$('lvlSel').addEventListener('change',e=>{S.lvl=e.target.value;save();applyLevel()});
+
+/* ===== left column ===== */
+function renderQs(){
+  const K=keys(),vs=V();
+  $('progress').textContent=K.filter(k=>vs[k.id]&&vs[k.id].pos).length+' of '+K.length+' on board';
+  $('qList').innerHTML=K.map((k,i)=>{const v=vs[k.id];const s=!v?'<span class="s">To do</span>':v.pos?'<span class="s p">On board</span>':'<span class="s b">Built</span>';
+    return'<button class="q" type="button" data-q="'+k.id+'"><span class="n">'+(i+1)+'</span><span class="t">'+esc(k.q)+'</span>'+s+'</button>'}).join('');
+  const un=K.filter(k=>vs[k.id]&&!vs[k.id].pos);
+  $('tray').innerHTML='<h3>Ready to place</h3>'+(un.length?'<div class="chips">'+un.map(k=>{const v=vs[k.id];return'<button class="chip" type="button" data-place="'+k.id+'" aria-pressed="'+(placing===k.id)+'">'+esc(v.title||k.q)+' · '+v.w+'×'+v.h+'</button>'}).join('')+'</div>':'<span class="muted">Built visuals wait here until you place them.</span>');
+}
+
+/* ===== board ===== */
+function occ(skip){const o=new Set();for(const[id,v]of Object.entries(V()))if(v.pos&&id!==skip)for(let x=v.pos.x;x<v.pos.x+v.w;x++)for(let y=v.pos.y;y<v.pos.y+v.h;y++)o.add(x+','+y);return o}
+function fits(id,x,y,w,h){if(x<0||y<0||x+w>6||y+h>8)return false;const o=occ(id);for(let i=x;i<x+w;i++)for(let j=y;j<y+h;j++)if(o.has(i+','+j))return false;return true}
+function renderBoard(){
+  const b=$('board'),vs=V();let h='';
+  for(let y=0;y<8;y++)for(let x=0;x<6;x++)h+='<button class="cell" type="button" data-x="'+x+'" data-y="'+y+'" style="grid-area:'+(y+1)+'/'+(x+1)+'" aria-label="Row '+(y+1)+', column '+(x+1)+'">'+(x===0?'<span>'+(y+1)+'</span>':'')+'</button>';
+  for(const k of keys()){const v=vs[k.id];if(!v||!v.pos)continue;
+    h+='<div class="tile'+(active===k.id?' act':'')+'" role="button" tabindex="0" data-t="'+k.id+'" style="grid-column:'+(v.pos.x+1)+'/span '+v.w+';grid-row:'+(v.pos.y+1)+'/span '+v.h+'"><h4>'+esc(v.title||'Untitled')+'</h4><div class="tb">'+chart(v)+'</div>'+
+      (active===k.id?'<div class="tbar"><button type="button" data-a="edit">Edit</button><button type="button" data-a="move">Move</button><button type="button" class="x" data-a="rm">Remove</button></div>':'')+'</div>';}
+  h+='<div class="ghostTile" id="ghost" style="display:none"></div>';
+  b.innerHTML=h;b.classList.toggle('placing',!!placing);
+  $('cov').textContent=occ().size+' of 48 cells used';
+  $('banner').classList.toggle('on',!!placing);
+  if(placing){const v=vs[placing];$('bannerTxt').textContent='Placing "'+(v.title||'visual')+'" ('+v.w+' wide × '+v.h+' high). Tap the top-left cell.'}
+}
+function render(){renderQs();renderBoard()}
+
+$('board').addEventListener('pointerover',e=>{if(!placing)return;const c=e.target.closest('.cell');const g=$('ghost');if(!c||!g)return;const x=+c.dataset.x,y=+c.dataset.y,v=V()[placing];
+  g.style.display='block';g.style.gridColumn=(x+1)+'/span '+Math.min(v.w,6-x);g.style.gridRow=(y+1)+'/span '+Math.min(v.h,8-y);g.classList.toggle('bad',!fits(placing,x,y,v.w,v.h))});
+$('board').addEventListener('click',e=>{
+  const vs=V(),c=e.target.closest('.cell');
+  if(placing&&c){const x=+c.dataset.x,y=+c.dataset.y,v=vs[placing];
+    if(!fits(placing,x,y,v.w,v.h)){toast(x+v.w>6||y+v.h>8?'It runs off the board there. Pick a cell further up or left.':'That spot overlaps another visual.');return}
+    v.pos={x,y};placing=null;active=null;save();render();return}
+  const a=e.target.closest('[data-a]');
+  if(a){const id=active;if(a.dataset.a==='edit')openBuilder(id);else if(a.dataset.a==='move'){vs[id].pos=null;placing=id;active=null;save();render()}else{vs[id].pos=null;active=null;save();render();toast('Moved back to "Ready to place"')}return}
+  const t=e.target.closest('.tile');if(t){active=active===t.dataset.t?null:t.dataset.t;renderBoard();return}
+  if(active){active=null;renderBoard()}
+});
+$('board').addEventListener('keydown',e=>{const t=e.target.closest('.tile');if(t&&(e.key==='Enter'||e.key===' ')&&e.target===t){e.preventDefault();active=t.dataset.t;renderBoard()}});
+$('cancelPlace').addEventListener('click',()=>{placing=null;render()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('bOv').classList.contains('on'))closeBuilder();else{for(const o of['rOv','lOv'])$(o).classList.remove('on');placing=null;active=null;render()}}});
+$('qList').addEventListener('click',e=>{const q=e.target.closest('[data-q]');if(q)openBuilder(q.dataset.q)});
+$('tray').addEventListener('click',e=>{const c=e.target.closest('[data-place]');if(!c)return;placing=placing===c.dataset.place?null:c.dataset.place;active=null;render();if(placing&&window.innerWidth<880)$('board').scrollIntoView({behavior:'smooth',block:'center'})});
+$('resetBtn').addEventListener('click',e=>{const b=e.currentTarget;if(b.dataset.c){const o=st();o.vis={};o.order=shuffle(lv().key.map(k=>k.id));placing=active=null;save();render();b.textContent='Start over';delete b.dataset.c;toast('Board cleared and questions reshuffled')}else{b.dataset.c=1;b.textContent='Tap again to clear';setTimeout(()=>{b.textContent='Start over';delete b.dataset.c},3000)}});
+$('nameIn').value=S.name||'';
+$('nameIn').addEventListener('change',e=>{S.name=e.target.value.trim().slice(0,24);save()});
+
+/* ===== builder ===== */
+const opt=(arr,v)=>arr.map(a=>'<option value="'+esc(a[0])+'"'+(a[0]===v?' selected':'')+'>'+esc(a[1])+'</option>').join('');
+function openBuilder(id){
+  const K=keys(),k=K.find(x=>x.id===id);editing=id;active=null;placing=null;
+  draft=Object.assign({meas:'',grp:'none',agg:'',sort:'none',top:'0',vis:'',w:2,h:2,title:''},V()[id]||{});
+  $('bTitle').textContent=(K.indexOf(k)+1)+'. '+k.q;
+  $('fMeas').innerHTML='<option value="">Choose…</option>'+opt(lv().meas.map(m=>[m[0],m[1]]),draft.meas);
+  $('fGrp').innerHTML=opt([['none','None (overall)']].concat(lv().grps.map(g=>[g,g])),draft.grp);
+  $('fAgg').innerHTML='<option value="">Choose…</option>'+opt(AGGS,draft.agg);
+  $('fSort').value=draft.sort;$('fTop').value=String(draft.top);$('fTitle').value=draft.title;
+  $('bSave').textContent=V()[id]?'Update visual':'Create visual';
+  $('bOv').classList.add('on');renderDraft();$('fMeas').focus();
+}
+function closeBuilder(){$('bOv').classList.remove('on');editing=null;render()}
+const missing=(t)=>[!draft.meas&&'a measure',!draft.agg&&draft.vis!=='histogram'&&'an aggregator',!draft.vis&&'a visual',t&&!draft.title.trim()&&'a title'].filter(Boolean);
+function renderDraft(){
+  $('fVis').innerHTML=VIS.map(v=>'<button class="vb" type="button" data-v="'+v[0]+'" aria-pressed="'+(draft.vis===v[0])+'"><svg viewBox="0 0 34 24" aria-hidden="true">'+ICON[v[0]]+'</svg>'+v[1]+'</button>').join('');
+  $('wTxt').textContent=draft.w;$('hTxt').textContent=draft.h;
+  const pv=$('pv');pv.style.width='min(100%,'+Math.round(230*draft.w/(draft.h*.8))+'px)';pv.style.aspectRatio=draft.w+'/'+(draft.h*.8);
+  const miss=missing(false);
+  pv.innerHTML='<h4 style="font-size:12px;font-stretch:100%;font-weight:700;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(draft.title||'Your title')+'</h4><div class="tb">'+(miss.length?'<div class="cerr" style="color:var(--grey);border-color:var(--line)">Choose '+miss.join(', ')+'</div>':chart(draft.vis==='histogram'&&!draft.agg?Object.assign({},draft,{agg:'count'}):draft))+'</div>';
+  $('bErr').textContent='';
+}
+for(const[id,f]of[['fMeas','meas'],['fGrp','grp'],['fAgg','agg'],['fSort','sort'],['fTop','top']])$(id).addEventListener('change',e=>{draft[f]=e.target.value;renderDraft()});
+$('fTitle').addEventListener('input',e=>{draft.title=e.target.value;renderDraft()});
+$('fVis').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){draft.vis=b.dataset.v;renderDraft()}});
+$('bOv').addEventListener('click',e=>{const s=e.target.closest('[data-s]');if(s){const d=s.dataset.s,f=d[0];draft[f]=Math.max(1,Math.min(6,draft[f]+(d[1]==='+'?1:-1)));renderDraft()}if(e.target===$('bOv'))closeBuilder()});
+$('bCancel').addEventListener('click',closeBuilder);
+$('bSave').addEventListener('click',()=>{
+  const miss=missing(true);
+  if(miss.length){$('bErr').textContent='Still needed: '+miss.join(', ')+'.';return}
+  const vs=V(),prev=vs[editing];const v=Object.assign({},draft,{title:draft.title.trim(),pos:prev?prev.pos:null});
+  if(!draft.agg)v.agg='count';
+  vs[editing]=v;let msg='Built. Now place it on the board.';
+  if(v.pos&&!fits(editing,v.pos.x,v.pos.y,v.w,v.h)){v.pos=null;msg='The new size no longer fits there. It is back in "Ready to place".'}
+  else if(v.pos)msg='Updated.';
+  if(!v.pos)placing=editing;
+  save();closeBuilder();toast(msg);
+});
+
+/* ===== scoring ===== */
+function scoreQ(k){
+  const v=V()[k.id];const max=30+(k.optMax||0);
+  if(!v)return{k,max,vis:0,feat:0,agg:0,opt:0,tot:0,miss:['Not built yet.']};
+  const vis=k.vis[v.vis]||0,feat=(k.meas[v.meas]||0)+(k.grp[v.grp]||0),agg=k.agg[v.meas+'|'+v.agg]||0,opt=k.opts?k.opts(v):0;
+  const best=Object.keys(k.agg).find(x=>k.agg[x]===10).split('|')[1],g=Object.keys(k.grp)[0];
+  const miss=[];
+  if(vis<10)miss.push(k.vh);
+  if(!(k.meas[v.meas]>=5))miss.push(k.mh||'Check which field holds the number the question asks about.');
+  if(!(k.grp[v.grp]>=5))miss.push(g==='none'?'An overall number has no grouping.':'Break it out by '+g+'.');
+  if(agg<10)miss.push(AGGHINT[best]);
+  if(k.optMax&&opt<k.optMax)miss.push(k.oh);
+  return{k,max,vis,feat,agg,opt,tot:vis+feat+agg+opt,miss};
+}
+function scorePlace(){
+  const K_=keys(),vs=V(),P=K_.map(k=>vs[k.id]).filter(v=>v&&v.pos);
+  const K=P.filter(v=>v.vis==='kpi'),C=P.filter(v=>v.vis!=='kpi');const out=[];
+  const add=(pts,max,ok,txt)=>out.push({pts,max,ok,txt});
+  add(Math.round(10*P.length/K_.length),10,P.length===K_.length,'All '+K_.length+' visuals are on the board ('+P.length+' of '+K_.length+').');
+  // KPI band: a KPI is "on top" if it starts at row 1 or sits directly under another on-top KPI
+  const top=new Set();let grew=true;
+  while(grew){grew=false;for(const v of K)if(!top.has(v)&&(v.pos.y===0||[...top].some(t=>t.pos.y+t.h===v.pos.y))){top.add(v);grew=true}}
+  add(K.length?Math.round(10*top.size/K.length):0,10,K.length>0&&top.size===K.length,K.length?'KPI cards sit at the top of the board ('+top.size+' of '+K.length+').':'No KPI cards placed, so nothing leads the page.');
+  let sp=false;
+  if(K.length>=2){const same=K.every(v=>v.w===K[0].w&&v.h===K[0].h);const rows={};for(const v of K)(rows[v.pos.y]=rows[v.pos.y]||[]).push(v);
+    sp=same&&Object.values(rows).every(r=>{r.sort((a,b)=>a.pos.x-b.pos.x);const g=[r[0].pos.x];for(let i=1;i<r.length;i++)g.push(r[i].pos.x-(r[i-1].pos.x+r[i-1].w));g.push(6-(r.at(-1).pos.x+r.at(-1).w));const inner=g.slice(1,-1);return g[0]===g.at(-1)&&inner.every(x=>x===inner[0])})}
+  add(sp?10:0,10,sp,'KPI cards are the same size and evenly spaced across each row they use.');
+  const cmp=K.length>0&&K.every(v=>v.h<=2);
+  add(cmp?5:0,5,cmp,'KPI cards stay compact (no taller than 2 units).');
+  const rd=C.filter(v=>v.w>=2&&v.h>=2).length;
+  add(C.length?Math.round(5*rd/C.length):0,5,C.length>0&&rd===C.length,'Charts have room to be read: at least 2×2 ('+rd+' of '+C.length+').');
+  const kb=K.length?Math.max(...K.map(v=>v.pos.y+v.h)):0;const bel=K.length>0&&C.length>0&&C.every(v=>v.pos.y>=kb);
+  add(bel?5:0,5,bel,'Charts sit below the headline KPIs.');
+  const cov=occ().size/48;
+  add(Math.min(5,Math.round(5*cov/.75)),5,cov>=.75,'The board is well used with little dead space ('+Math.round(cov*100)+'% filled, aim for 75%+).');
+  return out;
+}
+const mark=(p,m)=>p>=m?'<span class="ck y">✓</span>':p>0?'<span class="ck m">~</span>':'<span class="ck n">✗</span>';
+$('evalBtn').addEventListener('click',async()=>{
+  placing=null;active=null;render();
+  const Q_=keys().map(scoreQ),PL=scorePlace(),mq=maxQ(),M=MAX();
+  const qs=Q_.reduce((a,x)=>a+x.tot,0),ps=PL.reduce((a,x)=>a+x.pts,0),tot=qs+ps,pct=Math.round(tot/M*100);
+  const o=st();o.attempts=(o.attempts||0)+1;o.last=tot;save();
+  $('scoreTxt').textContent=tot+' / '+M;
+  const pass=pct>=80;
+  const hints=Q_.filter(x=>x.miss.length).map(x=>'<li><b>'+esc(x.k.q)+':</b> '+x.miss.map(esc).join(' ')+'</li>').join('');
+  $('rBody').innerHTML='<h2 id="rTitle">'+(pass?'Customer approved':'Not ready for the meeting')+'</h2>'+
+   '<div class="big"><b class="'+(pass?'pass':'fail')+'">'+pct+'%</b><div>'+tot+' of '+M+' points<br><span class="muted">'+esc(lv().name)+' · target 80% · attempt '+o.attempts+'</span></div></div>'+
+   '<table class="rt stack"><thead><tr><th>Question</th><th>Visual</th><th>Features</th><th>Aggregation</th><th class="num">Points</th></tr></thead><tbody>'+
+   Q_.map(x=>'<tr><td data-l="Question"><b>'+esc(x.k.q)+'</b></td><td data-l="Visual">'+mark(x.vis,10)+'</td><td data-l="Features">'+mark(x.feat,10)+'</td><td data-l="Aggregation">'+mark(x.agg+x.opt,10+(x.k.optMax||0))+'</td><td class="num" data-l="Points">'+x.tot+' / '+x.max+'</td></tr>').join('')+
+   '<tr><td data-l=""><b>Questions</b></td><td></td><td></td><td></td><td class="num" data-l="Points"><b>'+qs+' / '+mq+'</b></td></tr></tbody></table>'+
+   (hints?'<h3 style="font-size:18px;margin:4px 0 6px">Notes on what to rethink</h3><ul class="hints">'+hints+'</ul>':'')+
+   '<h3 style="font-size:18px;margin:4px 0 6px">Layout</h3><table class="rt"><tbody>'+PL.map(p=>'<tr><td style="width:28px">'+mark(p.pts,p.max)+'</td><td>'+esc(p.txt)+'</td><td class="num">'+p.pts+' / '+p.max+'</td></tr>').join('')+
+   '<tr><td></td><td><b>Layout</b></td><td class="num"><b>'+ps+' / '+MAXP+'</b></td></tr></tbody></table>'+
+   '<p id="postMsg" class="muted" style="font-size:14px">Posting to leaderboard…</p><div class="acts"><button class="btn" type="button" data-close>Back to the board</button></div>';
+  $('rOv').classList.add('on');
+  $('postMsg').textContent=await post(tot,pct,o.attempts);
+});
+
+/* ===== leaderboard (shared on Claude; per-device elsewhere) ===== */
+const L={db:null,uid:null,best:null,top:null,state:'wait',unsub:null,timer:null};
+const lsKey=()=>'dashrush.scores.'+S.lvl;
+function localScores(){try{return JSON.parse(localStorage.getItem(lsKey())||'[]')}catch(e){return[]}}
+function localTop(){const best={};for(const r of localScores()){const k=(r.name||'').toLowerCase();if(!best[k]||r.score>best[k].score)best[k]=r}
+  L.top=Object.values(best).sort((a,b)=>(b.score-a.score)||((a.attempts||0)-(b.attempts||0))).slice(0,10);renderLB()}
+function renderLB(){
+  const t=$('lbTop');$('lbHead').textContent='Leaderboard · '+(L.state==='local'?'this device':'top 3');
+  if(!L.top){t.innerHTML='<li class="muted">'+(L.state==='slow'?'Can\'t reach scores yet':'Connecting…')+'</li>';return}
+  t.innerHTML=L.top.length?L.top.slice(0,3).map((r,i)=>'<li><span>'+(i+1)+'. '+esc(r.name||'Anonymous analyst')+'</span><b>'+esc(r.score)+'</b></li>').join(''):'<li class="muted">No scores yet. Be first.</li>';
+}
+async function subLB(){
+  if(L.unsub){L.unsub();L.unsub=null}clearTimeout(L.timer);L.top=null;L.best=null;
+  if(L.state==='local'||!L.db){if(L.state!=='wait'){L.state='local';localTop()}else renderLB();return}
+  const lvl=S.lvl,col='lb_'+lvl;
+  if(L.uid){try{const d=await L.db.doc(col+'/'+L.uid).get();if(lvl===S.lvl&&d.exists)L.best=d.data()}catch(e){}}
+  L.timer=setTimeout(()=>{if(!L.top){L.state='slow';renderLB()}},10000);
+  L.unsub=L.db.collection(col).orderBy('score','desc').limit(50).onSnapshot(snap=>{
+    if(lvl!==S.lvl)return;if(!snap.metadata.fromCache)clearTimeout(L.timer);
+    L.top=snap.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>(b.score-a.score)||((a.attempts||0)-(b.attempts||0))).slice(0,10);
+    L.state='ok';renderLB();
+  },()=>{clearTimeout(L.timer);L.db=null;L.state='local';localTop()});
+  renderLB();
+}
+async function post(score,pct,attempts){
+  const body={name:(S.name||'Anonymous analyst').slice(0,24),score,pct,attempts,at:Date.now()};
+  if(L.state==='local'||!L.db||!L.uid){const all=localScores();all.push(body);try{localStorage.setItem(lsKey(),JSON.stringify(all.slice(-200)))}catch(e){return'Could not save this score on this device.'}localTop();return'Score saved to this device\'s leaderboard.'}
+  if(L.best&&L.best.score>=score)return'Your best of '+L.best.score+' on this level still stands.';
+  try{await L.db.doc('lb_'+S.lvl+'/'+L.uid).set(body);L.best=body;return'New personal best posted to the '+lv().name+' leaderboard.'}
+  catch(e){return e&&e.code==='invalid_argument'?'This account can see the leaderboard but cannot post to it.':e&&e.code==='quota_exceeded'?'The leaderboard is full right now.':'Could not post right now. Try evaluating again later.'}
+}
+$('lbBtn').addEventListener('click',()=>{
+  const rows=L.top||[];
+  $('lBody').innerHTML='<h2 id="lTitle" style="font-size:32px">'+esc(lv().name)+' · top 10</h2><p class="sub">'+(L.state==='local'?'Scores saved in this browser. ':'')+'Best score per player, out of '+MAX()+'. Ties go to fewer attempts.</p>'+
+   (rows.length?'<ol class="lbList">'+rows.map((r,i)=>'<li'+(L.state!=='local'&&r.id===L.uid?' class="me"':'')+'><b>'+(i+1)+'</b><span>'+esc(r.name||'Anonymous analyst')+'</span><span>'+esc(r.score)+' pts · '+esc(r.pct)+'%</span><span class="muted">'+esc(r.attempts)+' tries</span></li>').join('')+'</ol>':'<p>No scores yet.</p>')+
+   '<div class="acts"><button class="btn" type="button" data-close>Close</button></div>';
+  $('lOv').classList.add('on');
+});
+for(const o of['rOv','lOv'])$(o).addEventListener('click',e=>{if(e.target===$(o)||e.target.closest('[data-close]'))$(o).classList.remove('on')});
+
+(async()=>{
+  try{
+    if(!window.claude||!window.claude.use){L.state='local';subLB();return}
+    const db=await window.claude.use('db');const user=await window.claude.use('user');
+    if(!db){L.state='local';subLB();return}
+    L.db=db;L.uid=user?await user.id():null;L.state='ok';subLB();
+  }catch(e){L.state='local';subLB()}
+})();
+
+applyLevel();
+}
+</script>
+</body>
+</html>
